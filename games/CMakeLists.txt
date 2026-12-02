@@ -279,6 +279,44 @@ foreach(game_file IN LISTS game_files)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SLINGSHOT_ANGLE_DLLS} "$<TARGET_FILE_DIR:${exe}>")
         endif()
     endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        # A standalone iOS app bundle. The game data is copied into the bundle
+        # after linking so the same runtime can load it from SDL_GetBasePath().
+        set(IOS_BUNDLE_NAME "${GAME_TITLE}")
+        set(IOS_BUNDLE_ID "${GAME_PACKAGE}.recomp")
+        set(IOS_EXECUTABLE_NAME "${exe}")
+        set(IOS_BUNDLE_VERSION "1")
+        string(REGEX MATCH "build ([0-9]+)" m "${GAME_VERSION_FULL}")
+        if(CMAKE_MATCH_1)
+            set(IOS_BUNDLE_VERSION "${CMAKE_MATCH_1}")
+        endif()
+        set(IOS_PLIST "${CMAKE_CURRENT_BINARY_DIR}/${id}/Info.plist")
+        configure_file("${CMAKE_SOURCE_DIR}/platform/ios/Info.plist.in" "${IOS_PLIST}" @ONLY)
+        set_target_properties(${exe} PROPERTIES
+            MACOSX_BUNDLE ON
+            MACOSX_BUNDLE_INFO_PLIST "${IOS_PLIST}"
+            MACOSX_BUNDLE_BUNDLE_NAME "${IOS_BUNDLE_NAME}"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "${IOS_BUNDLE_ID}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${GAME_VERSION}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${IOS_BUNDLE_VERSION}"
+            XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
+            XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO")
+        add_custom_command(TARGET ${exe} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "${GAME_DIR}" "$<TARGET_BUNDLE_DIR:${exe}>/game"
+            COMMENT "Copying ${GAME_TITLE} files into the iOS app bundle"
+            VERBATIM)
+        set(ipa "${CMAKE_BINARY_DIR}/bin/slingshot-${id}.ipa")
+        set(ipa_work "${CMAKE_CURRENT_BINARY_DIR}/${id}/ipa")
+        add_custom_command(OUTPUT "${ipa}"
+            COMMAND "${CMAKE_COMMAND}" -E rm -rf "${ipa_work}/Payload"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${ipa_work}/Payload"
+            COMMAND "${CMAKE_COMMAND}" -E copy_directory "$<TARGET_BUNDLE_DIR:${exe}>" "${ipa_work}/Payload/${GAME_TITLE}.app"
+            COMMAND "${CMAKE_COMMAND}" -E chdir "${ipa_work}" /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload "${ipa}"
+            DEPENDS ${exe} ${GAME_FILES}
+            COMMENT "Packaging the iOS IPA"
+            VERBATIM)
+        add_custom_target(${exe}-ipa ALL DEPENDS "${ipa}")
+    endif()
     if(ANDROID AND SLINGSHOT_ANDROID_SDK)
         slingshot_android_apk(${id})
     endif()

@@ -17,6 +17,9 @@
 //   and exits.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #ifdef __ANDROID__
 #include <android/native_window.h>
 #include <dlfcn.h>
@@ -632,7 +635,7 @@ int run(int argc, char** argv) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, desktop ? 1 : 0);
         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
         SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-#if defined(__ANDROID__) || defined(__SWITCH__)
+#if defined(__ANDROID__) || defined(__SWITCH__) || (defined(__APPLE__) && TARGET_OS_IOS)
         // Immersive: the game covers the system bars, as the original's full-screen activity.
         constexpr SDL_WindowFlags mode = SDL_WINDOW_FULLSCREEN;
 #else

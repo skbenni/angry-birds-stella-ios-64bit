@@ -1,0 +1,55 @@
+name: Build Stella iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_release_tag:
+        description: Private release tag containing the supplied Android port APK
+        required: true
+        default: stella-source-v0.9.7
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the private game input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.source_release_tag }}
+        run: gh release download "$RELEASE_TAG" --pattern '*.apk' --dir "$RUNNER_TEMP"
+      - name: Create an isolated build checkout
+        run: |
+          rsync -a --exclude '.git' --exclude 'build*' --exclude 'original_data' ./ "$RUNNER_TEMP/stella-src/"
+          python3 tools/ios/prepare_stella.py \
+            "$RUNNER_TEMP/ABStella-arm64 v0.9.7.apk" \
+            "$RUNNER_TEMP/stella-input.apk" \
+            "$RUNNER_TEMP/stella-src/games/stella/game.json"
+      - name: Build native host tools
+        run: |
+          cmake -S "$RUNNER_TEMP/stella-src" -B "$RUNNER_TEMP/stella-src/build-host" -G Ninja \
+            -DSLINGSHOT_TOOLS_ONLY=ON -DSLINGSHOT_SYSTEM_DEPS=OFF
+          cmake --build "$RUNNER_TEMP/stella-src/build-host" --target abrecomp slingshot-apk --parallel 2
+      - name: Cross compile the iOS ARM64 app
+        run: |
+          cmake -S "$RUNNER_TEMP/stella-src" -B "$RUNNER_TEMP/stella-src/build-ios" -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DSLINGSHOT_SYSTEM_DEPS=OFF \
+            -DSLINGSHOT_MODS=OFF \
+            -DSLINGSHOT_HOST_TOOLS="$RUNNER_TEMP/stella-src/build-host/host-tools" \
+            -DGAME_APKS="$RUNNER_TEMP/stella-input.apk" \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED=NO
+          cmake --build "$RUNNER_TEMP/stella-src/build-ios" --config Release --target slingshot-stella-ipa --parallel 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Angry-Birds-Stella-iOS-ARM64
+          path: ${{ runner.temp }}/stella-src/build-ios/bin/slingshot-stella.ipa
+          if-no-files-found: error
+          retention-days: 7
