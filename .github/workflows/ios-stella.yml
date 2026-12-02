@@ -41,7 +41,7 @@ jobs:
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_SYSROOT=iphoneos \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
             -DSLINGSHOT_SYSTEM_DEPS=OFF \
             -DSLINGSHOT_MODS=OFF \
             -DSLINGSHOT_HOST_TOOLS="$RUNNER_TEMP/stella-src/build-host/host-tools" \
