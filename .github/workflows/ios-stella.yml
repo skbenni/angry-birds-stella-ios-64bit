@@ -24,8 +24,10 @@ jobs:
       - name: Create an isolated build checkout
         run: |
           rsync -a --exclude '.git' --exclude 'build*' --exclude 'original_data' ./ "$RUNNER_TEMP/stella-src/"
+          source_apk="$(find "$RUNNER_TEMP" -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$source_apk"
           python3 tools/ios/prepare_stella.py \
-            "$RUNNER_TEMP/ABStella-arm64 v0.9.7.apk" \
+            "$source_apk" \
             "$RUNNER_TEMP/stella-input.apk" \
             "$RUNNER_TEMP/stella-src/games/stella/game.json"
       - name: Build native host tools
